@@ -4,7 +4,8 @@
 
 <!-- at-a-glance -->
 > **Detection measured by whether it actually detects — precision and recall, not alert volume.**  
-> **Result:** 3 tests; precision = recall = 1.0 on the labelled corpus.  
+> **Result:** 29 tests (pytest, counting parametrised cases); precision = recall = 1.0 on the labelled corpus, and every rule's thresholds and window edges pinned.  
+> **Mutation score:** **95%**: the tests catch 234 of 247 deliberately injected bugs, up from 98 before tests were added for the survivors (mutmut 2.5.1, 28 Nov 2026).  
 > **Reproduce:** `pytest -q`  
 > ![CI](https://github.com/fhionnghaile/mini-soc/actions/workflows/ci.yml/badge.svg) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Fhionnghaile/mini-soc/badge)](https://scorecard.dev/viewer/?uri=github.com/Fhionnghaile/mini-soc)
 >

@@ -123,3 +123,56 @@ def test_benign_scenario_shape_and_determinism():
     assert scenarios.generate("benign", seed=4).events != a.events
     with pytest.raises(ValueError):
         scenarios.generate("nonsense")
+
+
+# ---- second pass (28 Nov), aimed at the 39 survivors of the first re-measure -----------------
+def test_evaluate_benign_only_and_attack_only_edges():
+    assert metrics.evaluate([("", set())]) == {"tp": 0, "fp": 0, "fn": 0, "precision": 1.0, "recall": 1.0}
+    m = metrics.evaluate([("brute-force", set())])
+    assert (m["tp"], m["fp"], m["fn"], m["precision"], m["recall"]) == (0, 0, 1, 1.0, 0.0)
+
+def test_beaconing_sorts_unordered_input_and_honours_parameters():
+    times = [300, 0, 240, 60, 180, 120]
+    assert detect.beaconing(flows(times)) == 300
+    assert detect.beaconing(flows([0, 60, 120]), min_hits=3) == 120
+    assert detect.beaconing(flows([0, 60, 120, 180, 240, 300]), min_hits=7) is None
+    assert detect.beaconing(flows([0, 63, 120, 183, 240, 303]), jitter=6) == 303
+    other = [{"type": "dns", "actor": "h", "dst": "d", "ts": t} for t in range(0, 600, 60)]
+    assert detect.beaconing(other) is None
+
+def test_data_staging_ignores_zero_byte_flows_and_honours_parameters():
+    zero = big([0, 1, 2], 0)
+    assert detect.data_staging(zero, threshold=1) is None
+    assert detect.data_staging(big([0, 1], 5), threshold=10) == 1
+    assert detect.data_staging(big([0, 10], 60_000_000), within=10) is None
+    assert detect.data_staging(big([0, 9], 60_000_000), within=10) == 9
+    other_actor = big([0], 60_000_000, actor="a") + big([1], 60_000_000, actor="b")
+    assert detect.data_staging(other_actor) is None
+    login = [{"type": "login", "actor": "d", "dst": "x", "bytes": 200_000_000, "ts": 0}]
+    assert detect.data_staging(login) is None
+
+def test_brute_force_honours_within_parameter():
+    assert detect.brute_force(fails("x", [0, 5, 10, 15, 20]), within=20) is None
+    assert detect.brute_force(fails("x", [0, 5, 10, 15, 20]), within=21) == 20
+
+ATTACK_EVENTS = {   # the exact attacker events each scenario must inject (ground truth)
+    "brute_force": [{"ts": 1_000_100 + i * 5, "type": "login", "actor": "mallory", "result": "fail", "dst": "", "bytes": 0} for i in range(6)],
+    "priv_esc": [{"ts": 1_000_100, "type": "iam", "actor": "eve", "action": "grant", "role": "admin", "grantee": "eve", "result": "success", "dst": "", "bytes": 0}],
+    "beaconing": [{"ts": 1_000_100 + i * 60, "type": "netflow", "actor": "host7", "dst": "198.51.100.9", "result": "", "bytes": 512} for i in range(8)],
+    "data_staging": [{"ts": 1_000_100 + i * 3, "type": "netflow", "actor": "dave", "dst": "203.0.113.5", "result": "", "bytes": 60_000_000} for i in range(5)],
+}
+
+@pytest.mark.parametrize("sc", list(ATTACK_EVENTS))
+def test_scenarios_inject_exactly_the_documented_attack(sc):
+    run = scenarios.generate(sc)
+    benign = scenarios.generate("benign").events
+    attack = [e for e in run.events if e not in benign]
+    assert attack == ATTACK_EVENTS[sc]
+    assert len(run.events) == len(benign) + len(ATTACK_EVENTS[sc])
+
+def test_scenarios_seed_changes_only_benign_noise():
+    a, b = scenarios.generate("brute_force", seed=1), scenarios.generate("brute_force", seed=2)
+    assert a.events != b.events
+    assert [e for e in a.events if e["actor"] == "mallory"] == [e for e in b.events if e["actor"] == "mallory"]
+    assert scenarios.generate("beaconing", start=5).attack_ts == 105
+    assert scenarios.ATTACKS == ["brute_force", "priv_esc", "beaconing", "data_staging"]
