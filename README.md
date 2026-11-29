@@ -1,5 +1,7 @@
 # Mini-SOC in a box
 
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Fhionnghaile/mini-soc/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Fhionnghaile/mini-soc)
+
 <!-- at-a-glance -->
 > **Detection measured by whether it actually detects — precision and recall, not alert volume.**  
 > **Result:** 3 tests; precision = recall = 1.0 on the labelled corpus.  
